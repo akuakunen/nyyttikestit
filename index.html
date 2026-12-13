@@ -8,9 +8,10 @@
   <style>
     body { font-family: system-ui, sans-serif; background: #f4f6f8; color: #222; max-width: 650px; margin: 2rem auto; padding: 0 1rem; }
     h1 { color: #1b4332; text-align: center; }
+    h2 { margin-top: 0; color: #1b4332; }
     .card { background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem; }
     .form-group { display: flex; flex-direction: column; gap: 0.75rem; }
-    input, select, button { padding: 0.75rem; border-radius: 8px; border: 1px solid #ccc; font-size: 1rem; }
+    input, select, textarea, button { padding: 0.75rem; border-radius: 8px; border: 1px solid #ccc; font-size: 1rem; font-family: inherit; }
     button { background: #2d6a4f; color: white; border: none; font-weight: bold; cursor: pointer; }
     button:hover { background: #1b4332; }
     button:disabled { background: #95d5b2; cursor: not-allowed; }
@@ -18,8 +19,9 @@
     .btn-row button { flex: 1; }
     .cancel-btn { background: #6c757d; }
     .cancel-btn:hover { background: #495057; }
-    ul { list-style: none; padding: 0; }
+    ul { list-style: none; padding: 0; margin: 0; }
     li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.85rem 0; border-bottom: 1px solid #eee; }
+    li:last-child { border-bottom: none; }
     .tag { font-size: 0.8rem; background: #e9ecef; padding: 0.2rem 0.5rem; border-radius: 6px; margin-left: 0.5rem; }
     .actions { display: flex; gap: 0.4rem; flex-shrink: 0; }
     .edit-btn { background: #e09f3e; padding: 0.35rem 0.65rem; font-size: 0.85rem; }
@@ -27,6 +29,9 @@
     .del-btn { background: #d90429; padding: 0.35rem 0.65rem; font-size: 0.85rem; }
     .del-btn:hover { background: #a80320; }
     .status { text-align: center; color: #666; font-size: 0.9rem; }
+    .comment-item { align-items: flex-start; }
+    .comment-time { color: #888; font-size: 0.8rem; margin-left: 0.4rem; }
+    .comment-text { margin: 0.3rem 0 0 0; line-height: 1.4; white-space: pre-wrap; }
   </style>
 </head>
 <body>
@@ -34,9 +39,9 @@
   <h1>🥗 Sukujuhlien nyyttikestit</h1>
 
   <div class="card" style="background: #eef5f0; border-left: 5px solid #2d6a4f;">
-    <h2 style="margin-top: 0; color: #1b4332;">📅 Juhlien tiedot</h2>
-    <p style="margin: 0.4rem 0;"><strong>Milloin:</strong> Lauantaina 24.12.2026 klo 15.00</p>
-    <p style="margin: 0.4rem 0;"><strong>Missä:</strong> Meidän kotona </p>
+    <h2>📅 Juhlien tiedot</h2>
+    <p style="margin: 0.4rem 0;"><strong>Milloin:</strong> Lauantaina 20.12.2026 klo 15.00</p>
+    <p style="margin: 0.4rem 0;"><strong>Missä:</strong> Meidän kotona (Esimerkkikatu 12, Rauma)</p>
     <p style="margin: 0.4rem 0;"><strong>Lisätiedot:</strong> Talon puolesta kahvit, teet ja mehu. Ilmoita alle mitä tuot mukanasi!</p>
   </div>
 
@@ -65,12 +70,23 @@
     <ul id="list"></ul>
   </div>
 
+  <div class="card">
+    <h2>💬 Keskustelu ja toiveet (<span id="commentCount">0</span>)</h2>
+    <div class="form-group" style="margin-bottom: 1.25rem;">
+      <input type="text" id="commentAuthor" placeholder="Nimesi">
+      <textarea id="commentMessage" rows="2" placeholder="Kirjoita viesti (esim. Voin tehdä samalla gluteenittoman piirakan!)"></textarea>
+      <button id="commentBtn" onclick="addComment()">Lähetä kommentti</button>
+    </div>
+    <p id="commentStatus" class="status">Ladataan kommentteja...</p>
+    <ul id="commentList"></ul>
+  </div>
   <script>
     // VAIHDA NÄMÄ OMAN PROJEKTISI TIETOIHIN:
     const SUPABASE_URL = 'https://jzpdfosjfzbganydjifk.supabase.co/';
     const SUPABASE_ANON_KEY = 'sb_publishable_leykK4y_6wRqCorD3VprqA_pawmVWhC';
-
+    
     const TABLE_NAME = 'sukujuhla_nyyttikestit';
+    const COMMENTS_TABLE = 'sukujuhla_kommentit';
 
     let db;
     let currentItems = [];
@@ -81,9 +97,11 @@
     s.onload = function() {
       db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       fetchItems();
+      fetchComments();
 
       db.channel('nyyttikestit-muutokset')
         .on('postgres_changes', { event: '*', schema: 'public', table: TABLE_NAME }, fetchItems)
+        .on('postgres_changes', { event: '*', schema: 'public', table: COMMENTS_TABLE }, fetchComments)
         .subscribe();
     };
     document.head.appendChild(s);
@@ -200,9 +218,79 @@
       `).join('');
     }
 
+    async function fetchComments() {
+      if (!db) return;
+      const { data, error } = await db
+        .from(COMMENTS_TABLE)
+        .select('*')
+        .order('created_at', { ascending: true });
+
+      const status = document.getElementById('commentStatus');
+      if (error) {
+        status.innerText = 'Virhe kommenttien haussa: ' + error.message;
+        return;
+      }
+
+      status.style.display = data.length ? 'none' : 'block';
+      status.innerText = 'Ei vielä kommentteja. Aloita keskustelu!';
+      renderComments(data);
+    }
+
+    async function addComment() {
+      if (!db) return alert('Yhteyttä ladataan vielä, odota sekunti.');
+      const author = document.getElementById('commentAuthor').value.trim();
+      const message = document.getElementById('commentMessage').value.trim();
+      const btn = document.getElementById('commentBtn');
+
+      if (!author || !message) return alert('Täytä nimesi ja kommentti!');
+
+      btn.disabled = true;
+      btn.innerText = 'Lähetetään...';
+
+      const { error } = await db
+        .from(COMMENTS_TABLE)
+        .insert([{ author, message }]);
+
+      btn.disabled = false;
+      btn.innerText = 'Lähetä kommentti';
+
+      if (error) {
+        alert('Kommentin tallennus epäonnistui: ' + error.message);
+        return;
+      }
+
+      document.getElementById('commentMessage').value = '';
+      fetchComments();
+    }
+
+    async function removeComment(id) {
+      if (!db || !confirm('Poistetaanko tämä kommentti?')) return;
+      await db.from(COMMENTS_TABLE).delete().eq('id', id);
+      fetchComments();
+    }
+
+    function renderComments(comments) {
+      const list = document.getElementById('commentList');
+      document.getElementById('commentCount').innerText = comments.length;
+      list.innerHTML = comments.map(c => {
+        const d = new Date(c.created_at);
+        const timeStr = d.toLocaleDateString('fi-FI', { day: 'numeric', month: 'numeric' }) + ' klo ' + d.toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' });
+        return `
+          <li class="comment-item">
+            <div>
+              <strong>${escapeHtml(c.author)}</strong> <span class="comment-time">${timeStr}</span>
+              <p class="comment-text">${escapeHtml(c.message)}</p>
+            </div>
+            <button class="del-btn" onclick="removeComment(${c.id})">Poista</button>
+          </li>
+        `;
+      }).join('');
+    }
+
     function escapeHtml(text) {
       if (!text) return '';
-      return text.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+      return text.replace(/[&<>"']/g, m => map[m]);
     }
   </script>
 </body>
