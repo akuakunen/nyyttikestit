@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sukujuhlien nyyttikestit</title>
+  <title>Sukujuhlien nyyttikestit ja lahjatoiveet</title>
   <link rel="icon" href="data:,">
   <style>
     body { font-family: system-ui, sans-serif; background: #f4f6f8; color: #222; max-width: 680px; margin: 2rem auto; padding: 0 1rem; }
@@ -24,7 +24,7 @@
     .item-box { border-bottom: 1px solid #eee; padding: 0.9rem 0; }
     .item-box:last-child { border-bottom: none; padding-bottom: 0; }
     .item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }
-    .actions { display: flex; gap: 0.35rem; flex-shrink: 0; flex-wrap: wrap; }
+    .actions { display: flex; gap: 0.35rem; flex-shrink: 0; flex-wrap: wrap; align-items: center; }
     .sm-btn { padding: 0.35rem 0.6rem; font-size: 0.8rem; }
     .cmt-toggle-btn { background: #457b9d; }
     .cmt-toggle-btn:hover { background: #1d3557; }
@@ -40,6 +40,15 @@
     .comment-form input.msg-input { flex: 2; min-width: 180px; }
     .comment-form button { padding: 0.45rem 0.8rem; font-size: 0.9rem; background: #457b9d; }
     .empty-msg { color: #888; font-size: 0.9rem; font-style: italic; margin: 0.25rem 0; }
+
+    /* Lahjatoiveiden tyylit */
+    .gift-section-title { margin-top: 2.5rem; border-top: 2px dashed #ccc; padding-top: 1.5rem; }
+    .gift-checkbox-label { display: flex; align-items: center; gap: 0.4rem; background: #f1f3f5; padding: 0.35rem 0.65rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 600; user-select: none; border: 1px solid #dee2e6; }
+    .gift-checkbox-label:hover { background: #e9ecef; }
+    .gift-checkbox-label input[type="checkbox"] { width: 1.1rem; height: 1.1rem; margin: 0; cursor: pointer; accent-color: #2d6a4f; }
+    .gift-handled { opacity: 0.65; }
+    .gift-handled .gift-text { text-decoration: line-through; color: #555; }
+    .gift-handled .gift-checkbox-label { background: #d8f3dc; border-color: #95d5b2; color: #1b4332; }
   </style>
 </head>
 <body>
@@ -49,7 +58,7 @@
   <div class="card" style="background: #eef5f0; border-left: 5px solid #2d6a4f;">
     <h2>📅 Juhlien tiedot</h2>
     <p style="margin: 0.4rem 0;"><strong>Milloin:</strong> 24.12.2026 klo 15.00</p>
-    <p style="margin: 0.4rem 0;"><strong>Missä:</strong> Meidän kotona)</p>
+    <p style="margin: 0.4rem 0;"><strong>Missä:</strong> Meidän kotona</p>
     <p style="margin: 0.4rem 0;"><strong>Lisätiedot:</strong> Talon puolesta kahvit, teet ja mehu. Ilmoita alle mitä tuot mukanasi!</p>
   </div>
 
@@ -76,14 +85,36 @@
   <div id="categoriesContainer">
     <p style="text-align: center; color: #666;">Ladataan ruokalistaa...</p>
   </div>
-  <script>
-    // VAIHDA NÄMÄ OMAN PROJEKTISI TIETOIHIN:
-   const SUPABASE_URL = 'https://jzpdfosjfzbganydjifk.supabase.co/';
-    const SUPABASE_ANON_KEY = 'sb_publishable_leykK4y_6wRqCorD3VprqA_pawmVWhC';
 
+  <!-- LAHJATOIVEET OSIO -->
+  <h1 class="gift-section-title">🎁 Lahjatoiveet</h1>
+
+  <div class="card" style="border-left: 5px solid #d90429;">
+    <h2>✨ Lisää lahjatoive</h2>
+    <div class="form-group">
+      <input type="text" id="giftPerson" placeholder="Toivojan nimi (esim. Pikku-Kalle)">
+      <input type="text" id="giftWish" placeholder="Lahjatoive (esim. Villasukat koko 34 tai Legopaketti)">
+      <button id="saveGiftBtn" style="background: #d90429;" onclick="saveGift()">+ Lisää toive listalle</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="cat-header" style="border-bottom-color: #ffccd5;">
+      <h2 style="margin: 0;">🎄 Toivelista</h2>
+      <span class="cat-badge" id="giftCountBadge" style="background: #d90429;">0 kpl</span>
+    </div>
+    <div id="giftsContainer">
+      <p style="text-align: center; color: #666;">Ladataan lahjatoiveita...</p>
+    </div>
+  </div>
+  <script>
+    // TÄYTÄ NÄMÄ OMAT TIETOSI:
+    const SUPABASE_URL = 'OMA_SUPABASE_URL_TÄHÄN';
+    const SUPABASE_ANON_KEY = 'OMA_SUPABASE_ANON_KEY_TÄHÄN';
 
     const TABLE_NAME = 'sukujuhla_nyyttikestit';
     const COMMENTS_TABLE = 'sukujuhla_kommentit';
+    const GIFTS_TABLE = 'sukujuhla_lahjatoiveet';
 
     const CATEGORIES = [
       { key: 'Pääruoka', title: '🍲 Pääruoat' },
@@ -96,11 +127,12 @@
     let db;
     let currentItems = [];
     let currentComments = [];
+    let currentGifts = [];
     let editingId = null;
     let openCommentBoxes = new Set();
 
     const s = document.createElement('script');
-    s.src = ['https://cdn.' + 'jsdelivr.net', 'npm', '@supabase', 'supabase-js@2'].join('/');
+    s.src = 'https://jsdelivr.net';
     s.onload = function() {
       db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       loadAll();
@@ -108,15 +140,17 @@
       db.channel('nyyttikestit-live')
         .on('postgres_changes', { event: '*', schema: 'public', table: TABLE_NAME }, loadAll)
         .on('postgres_changes', { event: '*', schema: 'public', table: COMMENTS_TABLE }, loadAll)
+        .on('postgres_changes', { event: '*', schema: 'public', table: GIFTS_TABLE }, loadAll)
         .subscribe();
     };
     document.head.appendChild(s);
 
     async function loadAll() {
       if (!db) return;
-      const [itemsRes, commentsRes] = await Promise.all([
+      const [itemsRes, commentsRes, giftsRes] = await Promise.all([
         db.from(TABLE_NAME).select('*').order('created_at', { ascending: true }),
-        db.from(COMMENTS_TABLE).select('*').order('created_at', { ascending: true })
+        db.from(COMMENTS_TABLE).select('*').order('created_at', { ascending: true }),
+        db.from(GIFTS_TABLE).select('*').order('created_at', { ascending: true })
       ]);
 
       if (itemsRes.error) {
@@ -126,7 +160,9 @@
 
       currentItems = itemsRes.data || [];
       currentComments = commentsRes.data || [];
+      currentGifts = giftsRes.data || [];
       render();
+      renderGifts();
     }
 
     function toggleCommentForm(id) {
@@ -228,7 +264,6 @@
       await db.from(COMMENTS_TABLE).delete().eq('id', commentId);
       loadAll();
     }
-
     function render() {
       const container = document.getElementById('categoriesContainer');
       container.innerHTML = CATEGORIES.map(cat => {
@@ -285,9 +320,80 @@
       }).join('');
     }
 
+    // --- LAHJATOIVEET TOIMINNOT ---
+    async function saveGift() {
+      if (!db) return alert('Yhteyttä ladataan vielä, odota sekunti.');
+      const person = document.getElementById('giftPerson').value.trim();
+      const wish = document.getElementById('giftWish').value.trim();
+      const btn = document.getElementById('saveGiftBtn');
+
+      if (!person || !wish) return alert('Täytä toivojan nimi ja lahjatoive!');
+
+      btn.disabled = true;
+      btn.innerText = 'Tallennetaan...';
+
+      const { error } = await db.from(GIFTS_TABLE).insert([{ person, wish, is_handled: false }]);
+
+      btn.disabled = false;
+      btn.innerText = '+ Lisää toive listalle';
+
+      if (error) {
+        alert('Tallennus epäonnistui: ' + error.message);
+        return;
+      }
+
+      document.getElementById('giftPerson').value = '';
+      document.getElementById('giftWish').value = '';
+      loadAll();
+    }
+
+    async function toggleGiftHandled(id, isHandled) {
+      if (!db) return;
+      const { error } = await db.from(GIFTS_TABLE).update({ is_handled: isHandled }).eq('id', id);
+      if (error) {
+        alert('Tilaa ei voitu päivittää: ' + error.message);
+        loadAll();
+      }
+    }
+
+    async function removeGift(id) {
+      if (!db || !confirm('Poistetaanko tämä lahjatoive?')) return;
+      await db.from(GIFTS_TABLE).delete().eq('id', id);
+      loadAll();
+    }
+
+    function renderGifts() {
+      const container = document.getElementById('giftsContainer');
+      const badge = document.getElementById('giftCountBadge');
+      badge.innerText = `${currentGifts.length} kpl`;
+
+      if (currentGifts.length === 0) {
+        container.innerHTML = '<p class="empty-msg">Ei vielä lisättyjä lahjatoiveita.</p>';
+        return;
+      }
+
+      container.innerHTML = currentGifts.map(gift => `
+        <div class="item-box ${gift.is_handled ? 'gift-handled' : ''}">
+          <div class="item-top">
+            <div class="gift-text">
+              <strong>${escapeHtml(gift.wish)}</strong><br>
+              <small>Toivoja: ${escapeHtml(gift.person)}</small>
+            </div>
+            <div class="actions">
+              <label class="gift-checkbox-label">
+                <input type="checkbox" ${gift.is_handled ? 'checked' : ''} onchange="toggleGiftHandled(${gift.id}, this.checked)">
+                Hoidossa
+              </label>
+              <button class="sm-btn del-btn" onclick="removeGift(${gift.id})">Poista</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
     function escapeHtml(text) {
       if (!text) return '';
-      const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+      const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '"', "'": '&#39;' };
       return text.replace(/[&<>"']/g, m => map[m]);
     }
   </script>
