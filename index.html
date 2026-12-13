@@ -48,15 +48,16 @@
   </div>
 
   <script>
-    // VAIHDA NÄMÄ OMIIN SUPABASE-TIETOIHISI:
-    const SUPABASE_URL = 'https://supabase.co';
-    const SUPABASE_ANON_KEY = 'OMA-ANON-AVAIN';
+    // VAIHDA NÄMÄ OMAN VANHAN PROJEKTISI TIETOIHIN:
+    const SUPABASE_URL = 'https://jzpdfosjfzbganydjifk.supabase.co/';
+    const SUPABASE_ANON_KEY = 'sb_publishable_leykK4y_6wRqCorD3VprqA_pawmVWhC';
+    const TABLE_NAME = 'sukujuhla_nyyttikestit';
 
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     async function fetchItems() {
       const { data, error } = await db
-        .from('nyyttikestit')
+        .from(TABLE_NAME)
         .select('*')
         .order('created_at', { ascending: true });
 
@@ -84,7 +85,7 @@
       btn.innerText = 'Tallennetaan...';
 
       const { error } = await db
-        .from('nyyttikestit')
+        .from(TABLE_NAME)
         .insert([{ person, food, category, diet }]);
 
       btn.disabled = false;
@@ -103,7 +104,7 @@
 
     async function removeItem(id) {
       if (!confirm('Haluatko varmasti poistaa tämän listalta?')) return;
-      await db.from('nyyttikestit').delete().eq('id', id);
+      await db.from(TABLE_NAME).delete().eq('id', id);
       fetchItems();
     }
 
@@ -126,12 +127,10 @@
       return text.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     }
 
-    // Haetaan tiedot sivun avautuessa
     fetchItems();
 
-    // Kuunnellaan reaaliaikaisia muutoksia (jos Realtime on päällä Supabasessa)
     db.channel('nyyttikestit-muutokset')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'nyyttikestit' }, fetchItems)
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLE_NAME }, fetchItems)
       .subscribe();
   </script>
 </body>
