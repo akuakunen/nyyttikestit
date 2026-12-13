@@ -4,11 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sukujuhlien nyyttikestit</title>
-  <script>
-  const s = document.createElement('script');
-  s.src = ['https://jsdelivr.net', 'npm', '@supabase', 'supabase-js@2'].join('/');
-  document.head.appendChild(s);
-</script>
+  <link rel="icon" href="data:,">
   <style>
     body { font-family: system-ui, sans-serif; background: #f4f6f8; color: #222; max-width: 650px; margin: 2rem auto; padding: 0 1rem; }
     h1 { color: #1b4332; text-align: center; }
@@ -28,6 +24,13 @@
 <body>
 
   <h1>🥗 Sukujuhlien nyyttikestit</h1>
+
+  <div class="card" style="background: #eef5f0; border-left: 5px solid #2d6a4f;">
+    <h2 style="margin-top: 0; color: #1b4332;">📅 Juhlien tiedot</h2>
+    <p style="margin: 0.4rem 0;"><strong>Milloin:</strong> Lauantaina 20.12.2026 klo 15.00</p>
+    <p style="margin: 0.4rem 0;"><strong>Missä:</strong> Meidän kotona (Esimerkkikatu 12, Rauma)</p>
+    <p style="margin: 0.4rem 0;"><strong>Lisätiedot:</strong> Talon puolesta kahvit, teet ja mehu. Ilmoita alle mitä tuot mukanasi!</p>
+  </div>
 
   <div class="card">
     <div class="form-group">
@@ -52,14 +55,29 @@
   </div>
 
   <script>
-    // VAIHDA NÄMÄ OMAN VANHAN PROJEKTISI TIETOIHIN:
+    // VAIHDA NÄMÄ OMAN PROJEKTISI TIETOIHIN:
     const SUPABASE_URL = 'https://jzpdfosjfzbganydjifk.supabase.co/';
     const SUPABASE_ANON_KEY = 'sb_publishable_leykK4y_6wRqCorD3VprqA_pawmVWhC';
+
     const TABLE_NAME = 'sukujuhla_nyyttikestit';
 
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    let db;
+
+    // Ladataan Supabase-kirjasto ja käynnistetään yhteys vasta kun se on valmis
+    const s = document.createElement('script');
+    s.src = ['https://cdn.' + 'jsdelivr.net', 'npm', '@supabase', 'supabase-js@2'].join('/');
+    s.onload = function() {
+      db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      fetchItems();
+
+      db.channel('nyyttikestit-muutokset')
+        .on('postgres_changes', { event: '*', schema: 'public', table: TABLE_NAME }, fetchItems)
+        .subscribe();
+    };
+    document.head.appendChild(s);
 
     async function fetchItems() {
+      if (!db) return;
       const { data, error } = await db
         .from(TABLE_NAME)
         .select('*')
@@ -77,6 +95,7 @@
     }
 
     async function addItem() {
+      if (!db) return alert('Yhteyttä ladataan vielä, odota sekunti ja yritä uudelleen.');
       const person = document.getElementById('person').value.trim();
       const food = document.getElementById('food').value.trim();
       const category = document.getElementById('category').value;
@@ -107,7 +126,7 @@
     }
 
     async function removeItem(id) {
-      if (!confirm('Haluatko varmasti poistaa tämän listalta?')) return;
+      if (!db || !confirm('Haluatko varmasti poistaa tämän listalta?')) return;
       await db.from(TABLE_NAME).delete().eq('id', id);
       fetchItems();
     }
@@ -130,12 +149,6 @@
       if (!text) return '';
       return text.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     }
-
-    fetchItems();
-
-    db.channel('nyyttikestit-muutokset')
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLE_NAME }, fetchItems)
-      .subscribe();
   </script>
 </body>
 </html>
