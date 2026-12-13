@@ -14,10 +14,18 @@
     button { background: #2d6a4f; color: white; border: none; font-weight: bold; cursor: pointer; }
     button:hover { background: #1b4332; }
     button:disabled { background: #95d5b2; cursor: not-allowed; }
+    .btn-row { display: flex; gap: 0.5rem; }
+    .btn-row button { flex: 1; }
+    .cancel-btn { background: #6c757d; }
+    .cancel-btn:hover { background: #495057; }
     ul { list-style: none; padding: 0; }
-    li { display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 0; border-bottom: 1px solid #eee; }
+    li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.85rem 0; border-bottom: 1px solid #eee; }
     .tag { font-size: 0.8rem; background: #e9ecef; padding: 0.2rem 0.5rem; border-radius: 6px; margin-left: 0.5rem; }
+    .actions { display: flex; gap: 0.4rem; flex-shrink: 0; }
+    .edit-btn { background: #e09f3e; padding: 0.35rem 0.65rem; font-size: 0.85rem; }
+    .edit-btn:hover { background: #c58425; }
     .del-btn { background: #d90429; padding: 0.35rem 0.65rem; font-size: 0.85rem; }
+    .del-btn:hover { background: #a80320; }
     .status { text-align: center; color: #666; font-size: 0.9rem; }
   </style>
 </head>
@@ -32,7 +40,7 @@
     <p style="margin: 0.4rem 0;"><strong>Lisätiedot:</strong> Talon puolesta kahvit, teet ja mehu. Ilmoita alle mitä tuot mukanasi!</p>
   </div>
 
-  <div class="card">
+  <div class="card" id="formCard">
     <div class="form-group">
       <input type="text" id="person" placeholder="Tuojan nimi (esim. Matti ja Maija)">
       <input type="text" id="food" placeholder="Mitä tuo? (esim. Perunasalaatti)">
@@ -44,7 +52,10 @@
         <option value="Muu">Muu</option>
       </select>
       <input type="text" id="diet" placeholder="Erikoisruokavaliot (esim. G, L, Veg)">
-      <button id="addBtn" onclick="addItem()">+ Lisää listalle</button>
+      <div class="btn-row">
+        <button id="saveBtn" onclick="saveItem()">+ Lisää listalle</button>
+        <button id="cancelBtn" class="cancel-btn" onclick="cancelEdit()" style="display: none;">Peruuta</button>
+      </div>
     </div>
   </div>
 
@@ -62,8 +73,9 @@
     const TABLE_NAME = 'sukujuhla_nyyttikestit';
 
     let db;
+    let currentItems = [];
+    let editingId = null;
 
-    // Ladataan Supabase-kirjasto ja käynnistetään yhteys vasta kun se on valmis
     const s = document.createElement('script');
     s.src = ['https://cdn.' + 'jsdelivr.net', 'npm', '@supabase', 'supabase-js@2'].join('/');
     s.onload = function() {
@@ -89,44 +101,84 @@
         return;
       }
 
+      currentItems = data;
       status.style.display = data.length ? 'none' : 'block';
       status.innerText = 'Ei vielä ilmoitettuja tuomisia. Ole ensimmäinen!';
       render(data);
     }
 
-    async function addItem() {
+    function startEdit(id) {
+      const item = currentItems.find(x => x.id === id);
+      if (!item) return;
+
+      editingId = id;
+      document.getElementById('person').value = item.person;
+      document.getElementById('food').value = item.food;
+      document.getElementById('category').value = item.category;
+      document.getElementById('diet').value = item.diet || '';
+
+      const saveBtn = document.getElementById('saveBtn');
+      saveBtn.innerText = '💾 Tallenna muutokset';
+      saveBtn.style.background = '#e09f3e';
+      document.getElementById('cancelBtn').style.display = 'block';
+      document.getElementById('formCard').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function cancelEdit() {
+      editingId = null;
+      document.getElementById('person').value = '';
+      document.getElementById('food').value = '';
+      document.getElementById('category').value = 'Pääruoka';
+      document.getElementById('diet').value = '';
+
+      const saveBtn = document.getElementById('saveBtn');
+      saveBtn.innerText = '+ Lisää listalle';
+      saveBtn.style.background = '#2d6a4f';
+      document.getElementById('cancelBtn').style.display = 'none';
+    }
+
+    async function saveItem() {
       if (!db) return alert('Yhteyttä ladataan vielä, odota sekunti ja yritä uudelleen.');
       const person = document.getElementById('person').value.trim();
       const food = document.getElementById('food').value.trim();
       const category = document.getElementById('category').value;
       const diet = document.getElementById('diet').value.trim();
-      const btn = document.getElementById('addBtn');
+      const btn = document.getElementById('saveBtn');
 
       if (!person || !food) return alert('Täytä nimi ja tuominen!');
 
       btn.disabled = true;
       btn.innerText = 'Tallennetaan...';
 
-      const { error } = await db
-        .from(TABLE_NAME)
-        .insert([{ person, food, category, diet }]);
+      let error;
+      if (editingId !== null) {
+        const res = await db
+          .from(TABLE_NAME)
+          .update({ person, food, category, diet })
+          .eq('id', editingId);
+        error = res.error;
+      } else {
+        const res = await db
+          .from(TABLE_NAME)
+          .insert([{ person, food, category, diet }]);
+        error = res.error;
+      }
 
       btn.disabled = false;
-      btn.innerText = '+ Lisää listalle';
 
       if (error) {
         alert('Tallennus epäonnistui: ' + error.message);
+        btn.innerText = editingId !== null ? '💾 Tallenna muutokset' : '+ Lisää listalle';
         return;
       }
 
-      document.getElementById('person').value = '';
-      document.getElementById('food').value = '';
-      document.getElementById('diet').value = '';
+      cancelEdit();
       fetchItems();
     }
 
     async function removeItem(id) {
       if (!db || !confirm('Haluatko varmasti poistaa tämän listalta?')) return;
+      if (editingId === id) cancelEdit();
       await db.from(TABLE_NAME).delete().eq('id', id);
       fetchItems();
     }
@@ -140,7 +192,10 @@
             <strong>${escapeHtml(item.food)}</strong> <span class="tag">${escapeHtml(item.category)}</span><br>
             <small>Tuoja: ${escapeHtml(item.person)} ${item.diet ? `• <em>(${escapeHtml(item.diet)})</em>` : ''}</small>
           </div>
-          <button class="del-btn" onclick="removeItem(${item.id})">Poista</button>
+          <div class="actions">
+            <button class="edit-btn" onclick="startEdit(${item.id})">Muokkaa</button>
+            <button class="del-btn" onclick="removeItem(${item.id})">Poista</button>
+          </div>
         </li>
       `).join('');
     }
