@@ -6,12 +6,12 @@
   <title>Sukujuhlien nyyttikestit</title>
   <link rel="icon" href="data:,">
   <style>
-    body { font-family: system-ui, sans-serif; background: #f4f6f8; color: #222; max-width: 650px; margin: 2rem auto; padding: 0 1rem; }
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; color: #222; max-width: 680px; margin: 2rem auto; padding: 0 1rem; }
     h1 { color: #1b4332; text-align: center; }
-    h2 { margin-top: 0; color: #1b4332; }
+    h2 { margin-top: 0; color: #1b4332; font-size: 1.25rem; }
     .card { background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem; }
     .form-group { display: flex; flex-direction: column; gap: 0.75rem; }
-    input, select, textarea, button { padding: 0.75rem; border-radius: 8px; border: 1px solid #ccc; font-size: 1rem; font-family: inherit; }
+    input, select, button { padding: 0.75rem; border-radius: 8px; border: 1px solid #ccc; font-size: 1rem; font-family: inherit; }
     button { background: #2d6a4f; color: white; border: none; font-weight: bold; cursor: pointer; }
     button:hover { background: #1b4332; }
     button:disabled { background: #95d5b2; cursor: not-allowed; }
@@ -19,19 +19,27 @@
     .btn-row button { flex: 1; }
     .cancel-btn { background: #6c757d; }
     .cancel-btn:hover { background: #495057; }
-    ul { list-style: none; padding: 0; margin: 0; }
-    li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.85rem 0; border-bottom: 1px solid #eee; }
-    li:last-child { border-bottom: none; }
-    .tag { font-size: 0.8rem; background: #e9ecef; padding: 0.2rem 0.5rem; border-radius: 6px; margin-left: 0.5rem; }
-    .actions { display: flex; gap: 0.4rem; flex-shrink: 0; }
-    .edit-btn { background: #e09f3e; padding: 0.35rem 0.65rem; font-size: 0.85rem; }
+    .cat-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #d8f3dc; padding-bottom: 0.5rem; margin-bottom: 0.75rem; }
+    .cat-badge { background: #2d6a4f; color: white; padding: 0.2rem 0.65rem; border-radius: 99px; font-size: 0.85rem; }
+    .item-box { border-bottom: 1px solid #eee; padding: 0.9rem 0; }
+    .item-box:last-child { border-bottom: none; padding-bottom: 0; }
+    .item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }
+    .actions { display: flex; gap: 0.35rem; flex-shrink: 0; flex-wrap: wrap; }
+    .sm-btn { padding: 0.35rem 0.6rem; font-size: 0.8rem; }
+    .cmt-toggle-btn { background: #457b9d; }
+    .cmt-toggle-btn:hover { background: #1d3557; }
+    .edit-btn { background: #e09f3e; }
     .edit-btn:hover { background: #c58425; }
-    .del-btn { background: #d90429; padding: 0.35rem 0.65rem; font-size: 0.85rem; }
+    .del-btn { background: #d90429; }
     .del-btn:hover { background: #a80320; }
-    .status { text-align: center; color: #666; font-size: 0.9rem; }
-    .comment-item { align-items: flex-start; }
-    .comment-time { color: #888; font-size: 0.8rem; margin-left: 0.4rem; }
-    .comment-text { margin: 0.3rem 0 0 0; line-height: 1.4; white-space: pre-wrap; }
+    .comments-area { margin-top: 0.75rem; padding: 0.75rem; background: #f8f9fa; border-radius: 8px; border-left: 3px solid #457b9d; }
+    .comment-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; font-size: 0.9rem; padding: 0.35rem 0; border-bottom: 1px solid #e9ecef; }
+    .comment-row:last-of-type { border-bottom: none; }
+    .comment-form { display: flex; gap: 0.4rem; margin-top: 0.6rem; flex-wrap: wrap; }
+    .comment-form input { padding: 0.45rem 0.6rem; font-size: 0.9rem; flex: 1; min-width: 110px; }
+    .comment-form input.msg-input { flex: 2; min-width: 180px; }
+    .comment-form button { padding: 0.45rem 0.8rem; font-size: 0.9rem; background: #457b9d; }
+    .empty-msg { color: #888; font-size: 0.9rem; font-style: italic; margin: 0.25rem 0; }
   </style>
 </head>
 <body>
@@ -46,6 +54,7 @@
   </div>
 
   <div class="card" id="formCard">
+    <h2>➕ Lisää tai muokkaa tuomista</h2>
     <div class="form-group">
       <input type="text" id="person" placeholder="Tuojan nimi (esim. Matti ja Maija)">
       <input type="text" id="food" placeholder="Mitä tuo? (esim. Perunasalaatti)">
@@ -64,65 +73,69 @@
     </div>
   </div>
 
-  <div class="card">
-    <h2>Tuomiset (<span id="count">0</span>)</h2>
-    <p id="status" class="status">Ladataan listaa...</p>
-    <ul id="list"></ul>
-  </div>
-
-  <div class="card">
-    <h2>💬 Keskustelu ja toiveet (<span id="commentCount">0</span>)</h2>
-    <div class="form-group" style="margin-bottom: 1.25rem;">
-      <input type="text" id="commentAuthor" placeholder="Nimesi">
-      <textarea id="commentMessage" rows="2" placeholder="Kirjoita viesti (esim. Voin tehdä samalla gluteenittoman piirakan!)"></textarea>
-      <button id="commentBtn" onclick="addComment()">Lähetä kommentti</button>
-    </div>
-    <p id="commentStatus" class="status">Ladataan kommentteja...</p>
-    <ul id="commentList"></ul>
+  <div id="categoriesContainer">
+    <p style="text-align: center; color: #666;">Ladataan ruokalistaa...</p>
   </div>
   <script>
     // VAIHDA NÄMÄ OMAN PROJEKTISI TIETOIHIN:
-    const SUPABASE_URL = 'https://jzpdfosjfzbganydjifk.supabase.co/';
+   const SUPABASE_URL = 'https://jzpdfosjfzbganydjifk.supabase.co/';
     const SUPABASE_ANON_KEY = 'sb_publishable_leykK4y_6wRqCorD3VprqA_pawmVWhC';
-    
+
+
     const TABLE_NAME = 'sukujuhla_nyyttikestit';
     const COMMENTS_TABLE = 'sukujuhla_kommentit';
 
+    const CATEGORIES = [
+      { key: 'Pääruoka', title: '🍲 Pääruoat' },
+      { key: 'Lisuke / Salaatti', title: '🥗 Lisukkeet ja salaatit' },
+      { key: 'Jälkiruoka / Kahvileipä', title: '🍰 Jälkiruoat ja kahvileivät' },
+      { key: 'Juomat', title: '🥤 Juomat' },
+      { key: 'Muu', title: '🍽️ Muut tuomiset' }
+    ];
+
     let db;
     let currentItems = [];
+    let currentComments = [];
     let editingId = null;
+    let openCommentBoxes = new Set();
 
     const s = document.createElement('script');
     s.src = ['https://cdn.' + 'jsdelivr.net', 'npm', '@supabase', 'supabase-js@2'].join('/');
     s.onload = function() {
       db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      fetchItems();
-      fetchComments();
+      loadAll();
 
-      db.channel('nyyttikestit-muutokset')
-        .on('postgres_changes', { event: '*', schema: 'public', table: TABLE_NAME }, fetchItems)
-        .on('postgres_changes', { event: '*', schema: 'public', table: COMMENTS_TABLE }, fetchComments)
+      db.channel('nyyttikestit-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: TABLE_NAME }, loadAll)
+        .on('postgres_changes', { event: '*', schema: 'public', table: COMMENTS_TABLE }, loadAll)
         .subscribe();
     };
     document.head.appendChild(s);
 
-    async function fetchItems() {
+    async function loadAll() {
       if (!db) return;
-      const { data, error } = await db
-        .from(TABLE_NAME)
-        .select('*')
-        .order('created_at', { ascending: true });
+      const [itemsRes, commentsRes] = await Promise.all([
+        db.from(TABLE_NAME).select('*').order('created_at', { ascending: true }),
+        db.from(COMMENTS_TABLE).select('*').order('created_at', { ascending: true })
+      ]);
 
-      const status = document.getElementById('status');
-      if (error) {
-        status.innerText = 'Virhe tietojen haussa: ' + error.message;
+      if (itemsRes.error) {
+        document.getElementById('categoriesContainer').innerHTML = '<p>Virhe haussa: ' + itemsRes.error.message + '</p>';
         return;
       }
 
-      currentItems = data;
-      status.style.display = data.length ? 'none' : 'block';
-      status.innerText = 'Ei vielä ilmoitettuja tuomisia. Ole ensimmäinen!';
-      render(data);
+      currentItems = itemsRes.data || [];
+      currentComments = commentsRes.data || [];
+      render();
+    }
+
+    function toggleCommentForm(id) {
+      if (openCommentBoxes.has(id)) {
+        openCommentBoxes.delete(id);
+      } else {
+        openCommentBoxes.add(id);
+      }
+      render();
     }
 
     function startEdit(id) {
@@ -156,7 +169,7 @@
     }
 
     async function saveItem() {
-      if (!db) return alert('Yhteyttä ladataan vielä, odota sekunti ja yritä uudelleen.');
+      if (!db) return alert('Yhteyttä ladataan vielä, odota sekunti.');
       const person = document.getElementById('person').value.trim();
       const food = document.getElementById('food').value.trim();
       const category = document.getElementById('category').value;
@@ -170,20 +183,14 @@
 
       let error;
       if (editingId !== null) {
-        const res = await db
-          .from(TABLE_NAME)
-          .update({ person, food, category, diet })
-          .eq('id', editingId);
+        const res = await db.from(TABLE_NAME).update({ person, food, category, diet }).eq('id', editingId);
         error = res.error;
       } else {
-        const res = await db
-          .from(TABLE_NAME)
-          .insert([{ person, food, category, diet }]);
+        const res = await db.from(TABLE_NAME).insert([{ person, food, category, diet }]);
         error = res.error;
       }
 
       btn.disabled = false;
-
       if (error) {
         alert('Tallennus epäonnistui: ' + error.message);
         btn.innerText = editingId !== null ? '💾 Tallenna muutokset' : '+ Lisää listalle';
@@ -191,98 +198,89 @@
       }
 
       cancelEdit();
-      fetchItems();
+      loadAll();
     }
 
     async function removeItem(id) {
-      if (!db || !confirm('Haluatko varmasti poistaa tämän listalta?')) return;
+      if (!db || !confirm('Poistetaanko tämä tuominen ja sen kommentit?')) return;
       if (editingId === id) cancelEdit();
       await db.from(TABLE_NAME).delete().eq('id', id);
-      fetchItems();
+      loadAll();
     }
 
-    function render(items) {
-      const list = document.getElementById('list');
-      document.getElementById('count').innerText = items.length;
-      list.innerHTML = items.map(item => `
-        <li>
-          <div>
-            <strong>${escapeHtml(item.food)}</strong> <span class="tag">${escapeHtml(item.category)}</span><br>
-            <small>Tuoja: ${escapeHtml(item.person)} ${item.diet ? `• <em>(${escapeHtml(item.diet)})</em>` : ''}</small>
-          </div>
-          <div class="actions">
-            <button class="edit-btn" onclick="startEdit(${item.id})">Muokkaa</button>
-            <button class="del-btn" onclick="removeItem(${item.id})">Poista</button>
-          </div>
-        </li>
-      `).join('');
+    async function addItemComment(itemId) {
+      const authorEl = document.getElementById('cmt-author-' + itemId);
+      const msgEl = document.getElementById('cmt-msg-' + itemId);
+      const author = authorEl.value.trim();
+      const message = msgEl.value.trim();
+
+      if (!author || !message) return alert('Kirjoita nimesi ja kommentti!');
+
+      const { error } = await db.from(COMMENTS_TABLE).insert([{ item_id: itemId, author, message }]);
+      if (error) return alert('Kommentin tallennus epäonnistui: ' + error.message);
+
+      openCommentBoxes.add(itemId);
+      loadAll();
     }
 
-    async function fetchComments() {
-      if (!db) return;
-      const { data, error } = await db
-        .from(COMMENTS_TABLE)
-        .select('*')
-        .order('created_at', { ascending: true });
-
-      const status = document.getElementById('commentStatus');
-      if (error) {
-        status.innerText = 'Virhe kommenttien haussa: ' + error.message;
-        return;
-      }
-
-      status.style.display = data.length ? 'none' : 'block';
-      status.innerText = 'Ei vielä kommentteja. Aloita keskustelu!';
-      renderComments(data);
+    async function removeComment(commentId) {
+      if (!confirm('Poistetaanko kommentti?')) return;
+      await db.from(COMMENTS_TABLE).delete().eq('id', commentId);
+      loadAll();
     }
 
-    async function addComment() {
-      if (!db) return alert('Yhteyttä ladataan vielä, odota sekunti.');
-      const author = document.getElementById('commentAuthor').value.trim();
-      const message = document.getElementById('commentMessage').value.trim();
-      const btn = document.getElementById('commentBtn');
+    function render() {
+      const container = document.getElementById('categoriesContainer');
+      container.innerHTML = CATEGORIES.map(cat => {
+        const catItems = currentItems.filter(i => i.category === cat.key);
+        const itemsHtml = catItems.length === 0
+          ? '<p class="empty-msg">Ei vielä ilmoitettuja ruokia tähän osioon.</p>'
+          : catItems.map(item => {
+              const itemComments = currentComments.filter(c => c.item_id === item.id);
+              const showBox = itemComments.length > 0 || openCommentBoxes.has(item.id);
+              const showForm = openCommentBoxes.has(item.id);
 
-      if (!author || !message) return alert('Täytä nimesi ja kommentti!');
+              const commentsListHtml = itemComments.map(c => `
+                <div class="comment-row">
+                  <div><strong>${escapeHtml(c.author)}:</strong> ${escapeHtml(c.message)}</div>
+                  <button class="sm-btn del-btn" style="padding: 0.15rem 0.4rem; font-size: 0.75rem;" onclick="removeComment(${c.id})">✕</button>
+                </div>
+              `).join('');
 
-      btn.disabled = true;
-      btn.innerText = 'Lähetetään...';
+              const commentFormHtml = showForm ? `
+                <div class="comment-form">
+                  <input type="text" id="cmt-author-${item.id}" placeholder="Nimesi">
+                  <input type="text" class="msg-input" id="cmt-msg-${item.id}" placeholder="Kommentti (esim. Teen samalla gluteenittoman)">
+                  <button onclick="addItemComment(${item.id})">Lähetä</button>
+                </div>
+              ` : '';
 
-      const { error } = await db
-        .from(COMMENTS_TABLE)
-        .insert([{ author, message }]);
+              return `
+                <div class="item-box">
+                  <div class="item-top">
+                    <div>
+                      <strong>${escapeHtml(item.food)}</strong><br>
+                      <small>Tuoja: ${escapeHtml(item.person)} ${item.diet ? `• <em>(${escapeHtml(item.diet)})</em>` : ''}</small>
+                    </div>
+                    <div class="actions">
+                      <button class="sm-btn cmt-toggle-btn" onclick="toggleCommentForm(${item.id})">💬 Kommentoi</button>
+                      <button class="sm-btn edit-btn" onclick="startEdit(${item.id})">Muokkaa</button>
+                      <button class="sm-btn del-btn" onclick="removeItem(${item.id})">Poista</button>
+                    </div>
+                  </div>
+                  ${showBox ? `<div class="comments-area">${commentsListHtml}${commentFormHtml}</div>` : ''}
+                </div>
+              `;
+            }).join('');
 
-      btn.disabled = false;
-      btn.innerText = 'Lähetä kommentti';
-
-      if (error) {
-        alert('Kommentin tallennus epäonnistui: ' + error.message);
-        return;
-      }
-
-      document.getElementById('commentMessage').value = '';
-      fetchComments();
-    }
-
-    async function removeComment(id) {
-      if (!db || !confirm('Poistetaanko tämä kommentti?')) return;
-      await db.from(COMMENTS_TABLE).delete().eq('id', id);
-      fetchComments();
-    }
-
-    function renderComments(comments) {
-      const list = document.getElementById('commentList');
-      document.getElementById('commentCount').innerText = comments.length;
-      list.innerHTML = comments.map(c => {
-        const d = new Date(c.created_at);
-        const timeStr = d.toLocaleDateString('fi-FI', { day: 'numeric', month: 'numeric' }) + ' klo ' + d.toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' });
         return `
-          <li class="comment-item">
-            <div>
-              <strong>${escapeHtml(c.author)}</strong> <span class="comment-time">${timeStr}</span>
-              <p class="comment-text">${escapeHtml(c.message)}</p>
+          <div class="card">
+            <div class="cat-header">
+              <h2 style="margin: 0;">${cat.title}</h2>
+              <span class="cat-badge">${catItems.length} kpl</span>
             </div>
-            <button class="del-btn" onclick="removeComment(${c.id})">Poista</button>
-          </li>
+            ${itemsHtml}
+          </div>
         `;
       }).join('');
     }
